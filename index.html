@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Daily Hub" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231C1C1E'/%3E%3Ccircle cx='90' cy='90' r='54' fill='none' stroke='%230A84FF' stroke-width='12'/%3E%3Cpath d='M68 92l15 15 31-33' fill='none' stroke='%2330D158' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <title>Личный хаб — Ежедневная система</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -82,13 +87,12 @@
     input[type="date"]::-webkit-calendar-picker-indicator {
       filter: invert(1);
     }
-    @keyframes pulseRing {
-      0% { transform: scale(0.95); opacity: 0.75; }
-      50% { transform: scale(1.06); opacity: 1; }
-      100% { transform: scale(0.95); opacity: 0.75; }
+    @keyframes alarmPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
     }
-    .animate-soft-pulse {
-      animation: pulseRing 2.2s infinite ease-in-out;
+    .alarm-card-pulse {
+      animation: alarmPulse 1.4s infinite ease-in-out;
     }
   </style>
 </head>
@@ -105,6 +109,23 @@
         </div>
       </div>
       <button type="button" onclick="window.appActions.hideToast()" class="px-2.5 py-1.5 rounded-xl bg-[#38383A] text-xs font-semibold text-white shrink-0">Ок</button>
+    </div>
+  </div>
+
+  <!-- Крупный оверлей сработавшей напоминалки (будильник iOS) -->
+  <div id="reminderAlarmModal" class="fixed inset-0 z-[10001] bg-black/85 backdrop-blur-xl hidden items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-ios-card border border-ios-blue/60 rounded-[28px] p-6 shadow-2xl alarm-card-pulse text-center">
+      <div class="w-16 h-16 rounded-full bg-ios-blue/20 text-ios-blue flex items-center justify-center mx-auto mb-4 text-3xl">🔔</div>
+      <p id="alarmModalSub" class="text-xs font-bold uppercase tracking-wider text-ios-blue mb-1">Напоминание</p>
+      <h2 id="alarmModalTitle" class="text-xl font-extrabold text-white leading-snug mb-6">Текст напоминания</h2>
+      <div class="space-y-2.5">
+        <button type="button" onclick="window.appActions.dismissAlarmModal()" class="w-full py-3.5 rounded-2xl bg-ios-green text-black font-extrabold text-sm">
+          Принято ✓
+        </button>
+        <button type="button" onclick="window.appActions.snoozeAlarmModal()" class="w-full py-3 rounded-2xl bg-ios-elevated text-white font-semibold text-xs">
+          Повторить через 5 минут
+        </button>
+      </div>
     </div>
   </div>
 
@@ -423,7 +444,7 @@
             <span id="engCardLevel" class="px-2.5 py-0.5 rounded-full bg-ios-blue/20 text-ios-blue text-[11px] font-bold">C1</span>
           </div>
 
-          <!-- Контекстное предложение на английском (перевод скрыт до нажатия) -->
+          <!-- Контекстное предложение на английском -->
           <div class="bg-black/60 border border-ios-border rounded-2xl p-4 mb-3">
             <p class="text-[11px] font-semibold uppercase tracking-wider text-ios-subtext mb-1.5">1. Поймите слово из контекста:</p>
             <p id="engContextSentence" class="text-base font-medium leading-relaxed text-white"></p>
@@ -533,7 +554,7 @@
         </div>
       </header>
 
-      <!-- Единственная фокусированная Карточка Хаоса без лишнего шума -->
+      <!-- Карточка Хаоса -->
       <div class="bg-gradient-to-b from-[#1C1C1E] to-[#141416] border border-[#38383A] rounded-[28px] p-6 shadow-2xl flex flex-col justify-between min-h-[380px]">
         <div>
           <div class="flex items-center justify-between mb-5">
@@ -635,14 +656,38 @@
     <!-- ==================== 6. ВКЛАДКА: НАПОМИНАЛКИ ==================== -->
     <section id="tab-reminders" class="tab-view hidden">
       <header class="mb-4">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <div>
             <p class="text-xs font-semibold uppercase tracking-wider text-ios-subtext">Фокус и осознанность</p>
             <h1 class="text-2xl font-bold tracking-tight mt-0.5">Напоминалки</h1>
           </div>
-          <button type="button" onclick="window.appActions.testReminderSignal()" class="px-3 py-2 rounded-2xl bg-ios-elevated text-xs font-semibold text-ios-blue">
-            🔔 Проверить сигнал
+          <button type="button" onclick="window.appActions.testReminderSignal()" class="px-3 py-2 rounded-2xl bg-ios-blue/20 border border-ios-blue/40 text-xs font-bold text-ios-blue active:scale-95 transition">
+            🔊 Проверить сигнал
           </button>
+        </div>
+
+        <!-- Карточка настройки уведомлений на экран iPhone + голосовая озвучка -->
+        <div class="bg-ios-card border border-ios-border rounded-3xl p-3.5 mt-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                <span>📲 Уведомления на экран iPhone</span>
+              </div>
+              <p id="notifStatusDesc" class="text-[11px] text-ios-subtext mt-0.5">
+                Нажмите «Включить», чтобы пуши приходили на экран блокировки
+              </p>
+            </div>
+            <button type="button" id="enablePushBtn" onclick="window.appActions.requestSystemNotifications()" class="px-3 py-2 rounded-xl bg-ios-blue text-white text-xs font-bold shrink-0">
+              Включить
+            </button>
+          </div>
+
+          <div class="pt-2.5 border-t border-ios-border flex items-center justify-between">
+            <span class="text-xs font-medium text-white">Озвучивать голосом при срабатывании</span>
+            <button type="button" id="remVoiceToggleBtn" onclick="window.appActions.toggleReminderVoice()" class="px-3 py-1 rounded-full bg-ios-green/20 text-ios-green text-xs font-bold">
+              Вкл
+            </button>
+          </div>
         </div>
 
         <!-- 2 под-вкладки -->
@@ -791,7 +836,7 @@
       'use strict';
 
       // =========================================================================
-      // 1. ХРАНИЛИЩЕ И УТИЛИТЫ
+      // 1. ХРАНИЛИЩЕ И УТИЛИТЫ (КЛЮЧИ ПОЛНОСТЬЮ СОХРАНЕНЫ)
       // =========================================================================
       const STORAGE_KEYS = {
         WIMHOF_BEST: 'hub_wimhof_best_sec',
@@ -801,7 +846,8 @@
         CHAOS_DONE: 'hub_chaos_done_count',
         PLAN_TASKS: 'hub_plan_tasks',
         REM_DAILY: 'hub_rem_daily',
-        REM_SITUATIONAL: 'hub_rem_situational'
+        REM_SITUATIONAL: 'hub_rem_situational',
+        REM_VOICE: 'hub_rem_voice_enabled'
       };
 
       function loadJSON(key, fallback) {
@@ -816,9 +862,7 @@
       function saveJSON(key, val) {
         try {
           localStorage.setItem(key, JSON.stringify(val));
-        } catch (e) {
-          // Игнорируем ошибку квоты хранилища
-        }
+        } catch (e) {}
       }
 
       function formatMMSS(totalSeconds) {
@@ -871,39 +915,167 @@
       }
 
       // =========================================================================
-      // 2. WEB AUDIO API (СИНТЕЗ ЗВУКОВ ДЛЯ РУТИН, ВИМА ХОФА И НАПОМИНАЛОК)
+      // 2. УСИЛЕННЫЙ ЗВУКОВОЙ ДВИЖОК WEB AUDIO API (КОМПРЕССОР + ОБЕРТОНЫ + VIBRATE)
       // =========================================================================
       let sharedAudioCtx = null;
+      let masterGainNode = null;
+      let masterCompressorNode = null;
+
       function getAudioContext() {
-        if (!sharedAudioCtx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) {
-            sharedAudioCtx = new AudioCtx();
+        try {
+          if (!sharedAudioCtx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              sharedAudioCtx = new AudioCtx();
+              masterCompressorNode = sharedAudioCtx.createDynamicsCompressor();
+              masterCompressorNode.threshold.setValueAtTime(-18, sharedAudioCtx.currentTime);
+              masterCompressorNode.knee.setValueAtTime(12, sharedAudioCtx.currentTime);
+              masterCompressorNode.ratio.setValueAtTime(10, sharedAudioCtx.currentTime);
+              masterCompressorNode.attack.setValueAtTime(0.003, sharedAudioCtx.currentTime);
+              masterCompressorNode.release.setValueAtTime(0.2, sharedAudioCtx.currentTime);
+
+              masterGainNode = sharedAudioCtx.createGain();
+              masterGainNode.gain.setValueAtTime(0.9, sharedAudioCtx.currentTime);
+
+              masterCompressorNode.connect(masterGainNode);
+              masterGainNode.connect(sharedAudioCtx.destination);
+            }
           }
-        }
-        if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
-          sharedAudioCtx.resume().catch(function () {});
-        }
+          if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+            sharedAudioCtx.resume().catch(function () {});
+          }
+        } catch (e) {}
         return sharedAudioCtx;
+      }
+
+      function getMasterOutput() {
+        const ctx = getAudioContext();
+        if (!ctx) return null;
+        return masterCompressorNode || ctx.destination;
+      }
+
+      // Авторазблокировка AudioContext на первом же касании экрана iPhone
+      function unlockAudioOnFirstTouch() {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        try {
+          const buf = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+        } catch (e) {}
+      }
+      document.addEventListener('touchstart', unlockAudioOnFirstTouch, { passive: true });
+      document.addEventListener('click', unlockAudioOnFirstTouch, { passive: true });
+
+      function triggerHaptic(pattern) {
+        try {
+          if (navigator.vibrate) {
+            navigator.vibrate(pattern || [180, 90, 220]);
+          }
+        } catch (e) {}
+      }
+
+      // Громкий многотональный колокол для окончания упражнения в Рутинах
+      function playRoutineStepBell() {
+        try {
+          const ctx = getAudioContext();
+          const out = getMasterOutput();
+          if (!ctx || !out) return;
+          triggerHaptic([150, 80, 220]);
+
+          const notes = [587.33, 880, 1174.66]; // D5 -> A5 -> D6
+          notes.forEach(function (freq, idx) {
+            const start = ctx.currentTime + idx * 0.14;
+            const oscMain = ctx.createOscillator();
+            const oscHarmonic = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            oscMain.type = 'triangle';
+            oscMain.frequency.setValueAtTime(freq, start);
+
+            oscHarmonic.type = 'sine';
+            oscHarmonic.frequency.setValueAtTime(freq * 2, start);
+
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.exponentialRampToValueAtTime(0.65, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0008, start + 0.75);
+
+            oscMain.connect(gain);
+            oscHarmonic.connect(gain);
+            gain.connect(out);
+
+            oscMain.start(start);
+            oscHarmonic.start(start);
+            oscMain.stop(start + 0.8);
+            oscHarmonic.stop(start + 0.8);
+          });
+        } catch (e) {}
+      }
+
+      // Громкий пробивной перезвон в стиле iOS-будильника для Напоминалок
+      function playLoudReminderChime() {
+        try {
+          const ctx = getAudioContext();
+          const out = getMasterOutput();
+          if (!ctx || !out) return;
+          triggerHaptic([220, 100, 220, 100, 300]);
+
+          // 2 серии яркого перезвона с высокими обертонами (хорошо слышно на динамике iPhone)
+          const sequence = [
+            { freq: 987.77, offset: 0.00, dur: 0.35 },  // B5
+            { freq: 1318.51, offset: 0.16, dur: 0.55 }, // E6
+            { freq: 987.77, offset: 0.65, dur: 0.35 },  // B5
+            { freq: 1567.98, offset: 0.81, dur: 0.75 }  // G6
+          ];
+
+          sequence.forEach(function (step) {
+            const start = ctx.currentTime + step.offset;
+            const osc1 = ctx.createOscillator();
+            const osc2 = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc1.type = 'triangle';
+            osc1.frequency.setValueAtTime(step.freq, start);
+
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(step.freq * 1.5, start);
+
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.exponentialRampToValueAtTime(0.75, start + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0008, start + step.dur);
+
+            osc1.connect(gain);
+            osc2.connect(gain);
+            gain.connect(out);
+
+            osc1.start(start);
+            osc2.start(start);
+            osc1.stop(start + step.dur + 0.05);
+            osc2.stop(start + step.dur + 0.05);
+          });
+        } catch (e) {}
       }
 
       function playChimeSound(freqStart, freqEnd) {
         try {
           const ctx = getAudioContext();
-          if (!ctx) return;
+          const out = getMasterOutput();
+          if (!ctx || !out) return;
           const now = ctx.currentTime;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freqStart || 528, now);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freqStart || 587.33, now);
           if (freqEnd) {
             osc.frequency.exponentialRampToValueAtTime(freqEnd, now + 0.35);
           }
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.exponentialRampToValueAtTime(0.22, now + 0.04);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+          gain.gain.exponentialRampToValueAtTime(0.55, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(out);
           osc.start(now);
           osc.stop(now + 0.7);
         } catch (e) {}
@@ -912,11 +1084,11 @@
       function playWimHofBreathSound(type) {
         try {
           const ctx = getAudioContext();
-          if (!ctx) return;
+          const out = getMasterOutput();
+          if (!ctx || !out) return;
           const now = ctx.currentTime;
           const duration = 1.45;
 
-          // Генерация розового/белого шума для звука океанического дыхания
           const bufferSize = Math.floor(ctx.sampleRate * duration);
           const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
           const data = buffer.getChannelData(0);
@@ -926,7 +1098,7 @@
             b0 = 0.99765 * b0 + white * 0.099046;
             b1 = 0.96300 * b1 + white * 0.2965164;
             b2 = 0.57000 * b2 + white * 1.0526913;
-            data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.18;
+            data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.28;
           }
 
           const noise = ctx.createBufferSource();
@@ -934,46 +1106,45 @@
 
           const filter = ctx.createBiquadFilter();
           filter.type = 'bandpass';
-          filter.Q.value = 1.4;
+          filter.Q.value = 1.3;
 
           const gain = ctx.createGain();
           gain.gain.setValueAtTime(0.001, now);
 
-          // Тёплая низкая гармоника
           const osc = ctx.createOscillator();
           const oscGain = ctx.createGain();
           osc.type = 'sine';
 
           if (type === 'inhale') {
             filter.frequency.setValueAtTime(220, now);
-            filter.frequency.exponentialRampToValueAtTime(680, now + duration);
-            gain.gain.exponentialRampToValueAtTime(0.32, now + duration * 0.75);
+            filter.frequency.exponentialRampToValueAtTime(720, now + duration);
+            gain.gain.exponentialRampToValueAtTime(0.55, now + duration * 0.75);
             gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
             osc.frequency.setValueAtTime(110, now);
-            osc.frequency.exponentialRampToValueAtTime(175, now + duration);
+            osc.frequency.exponentialRampToValueAtTime(185, now + duration);
             oscGain.gain.setValueAtTime(0.001, now);
-            oscGain.gain.exponentialRampToValueAtTime(0.12, now + duration * 0.7);
+            oscGain.gain.exponentialRampToValueAtTime(0.24, now + duration * 0.7);
             oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
           } else {
-            filter.frequency.setValueAtTime(560, now);
-            filter.frequency.exponentialRampToValueAtTime(170, now + duration);
-            gain.gain.exponentialRampToValueAtTime(0.28, now + 0.18);
+            filter.frequency.setValueAtTime(600, now);
+            filter.frequency.exponentialRampToValueAtTime(165, now + duration);
+            gain.gain.exponentialRampToValueAtTime(0.48, now + 0.18);
             gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-            osc.frequency.setValueAtTime(165, now);
+            osc.frequency.setValueAtTime(175, now);
             osc.frequency.exponentialRampToValueAtTime(98, now + duration);
             oscGain.gain.setValueAtTime(0.001, now);
-            oscGain.gain.exponentialRampToValueAtTime(0.10, now + 0.15);
+            oscGain.gain.exponentialRampToValueAtTime(0.20, now + 0.15);
             oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
           }
 
           noise.connect(filter);
           filter.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(out);
 
           osc.connect(oscGain);
-          oscGain.connect(ctx.destination);
+          oscGain.connect(out);
 
           noise.start(now);
           noise.stop(now + duration);
@@ -985,20 +1156,21 @@
       function playHeartbeatPulse() {
         try {
           const ctx = getAudioContext();
-          if (!ctx) return;
+          const out = getMasterOutput();
+          if (!ctx || !out) return;
           const now = ctx.currentTime;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'sine';
-          osc.frequency.setValueAtTime(68, now);
-          osc.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+          osc.frequency.setValueAtTime(75, now);
+          osc.frequency.exponentialRampToValueAtTime(44, now + 0.24);
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.exponentialRampToValueAtTime(0.25, now + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          gain.gain.exponentialRampToValueAtTime(0.45, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(out);
           osc.start(now);
-          osc.stop(now + 0.28);
+          osc.stop(now + 0.3);
         } catch (e) {}
       }
 
@@ -1007,16 +1179,17 @@
       function setDrone432(enabled) {
         try {
           const ctx = getAudioContext();
-          if (!ctx) return;
+          const out = getMasterOutput();
+          if (!ctx || !out) return;
           if (enabled) {
             if (droneOscNode) return;
             droneOscNode = ctx.createOscillator();
             droneGainNode = ctx.createGain();
             droneOscNode.type = 'sine';
-            droneOscNode.frequency.setValueAtTime(108, ctx.currentTime); // Субгармоника 432 Гц
-            droneGainNode.gain.setValueAtTime(0.045, ctx.currentTime);
+            droneOscNode.frequency.setValueAtTime(108, ctx.currentTime);
+            droneGainNode.gain.setValueAtTime(0.08, ctx.currentTime);
             droneOscNode.connect(droneGainNode);
-            droneGainNode.connect(ctx.destination);
+            droneGainNode.connect(out);
             droneOscNode.start();
           } else if (droneOscNode) {
             droneOscNode.stop();
@@ -1034,12 +1207,119 @@
           const utter = new SpeechSynthesisUtterance(text);
           utter.lang = lang || 'ru-RU';
           utter.rate = rate || 1.0;
+          utter.volume = 1.0;
           window.speechSynthesis.speak(utter);
         } catch (e) {}
       }
 
       // =========================================================================
-      // 3. ДАННЫЕ И ЛОГИКА ВКЛАДКИ 1: РУТИНЫ («ЛИЦО И ОТЁКИ» + «ОСАНКА»)
+      // 3. СИСТЕМНЫЕ УВЕДОМЛЕНИЯ IPHONE (WEB NOTIFICATIONS + .ICS КАЛЕНДАРЬ iOS)
+      // =========================================================================
+      function updateNotificationPermissionUI() {
+        const descEl = document.getElementById('notifStatusDesc');
+        const btnEl = document.getElementById('enablePushBtn');
+        if (!descEl || !btnEl) return;
+
+        if (!('Notification' in window)) {
+          descEl.textContent = 'На iPhone откройте сайт через «На экран „Домой“» для пушей или добавляйте в Календарь 📅';
+          btnEl.textContent = 'Как включить';
+          btnEl.className = 'px-3 py-2 rounded-xl bg-ios-elevated text-ios-blue text-xs font-bold shrink-0';
+          return;
+        }
+
+        const perm = Notification.permission;
+        if (perm === 'granted') {
+          descEl.textContent = 'Системные пуш-уведомления на экран iPhone включены ✓';
+          btnEl.textContent = 'Включено ✓';
+          btnEl.className = 'px-3 py-2 rounded-xl bg-ios-green/20 text-ios-green text-xs font-bold shrink-0';
+        } else if (perm === 'denied') {
+          descEl.textContent = 'Заблокировано в настройках Safari / iPhone. Разрешите уведомления в Настройках iOS.';
+          btnEl.textContent = 'Заблокировано';
+          btnEl.className = 'px-3 py-2 rounded-xl bg-ios-red/20 text-ios-red text-xs font-bold shrink-0';
+        } else {
+          descEl.textContent = 'Нажмите «Включить», чтобы пуши приходили на экран блокировки';
+          btnEl.textContent = 'Включить';
+          btnEl.className = 'px-3 py-2 rounded-xl bg-ios-blue text-white text-xs font-bold shrink-0';
+        }
+      }
+
+      function sendSystemPushNotification(title, bodyText) {
+        try {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, {
+              body: bodyText,
+              tag: 'daily-hub-reminder',
+              renotify: true
+            });
+          }
+        } catch (e) {}
+      }
+
+      // Генерация и скачивание файла .ics для нативного будильника Календаря iOS
+      function downloadCalendarICS(title, type, timeStr, intervalMin, targetDateStr) {
+        const now = new Date();
+        const pad = function (n) { return String(n).padStart(2, '0'); };
+        const formatICSDate = function (d) {
+          return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
+        };
+
+        let startDate = new Date();
+        let rruleLine = '';
+
+        if (targetDateStr) {
+          const parts = targetDateStr.split('-');
+          startDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 10, 0, 0);
+        } else if (type === 'time' && timeStr) {
+          const tParts = timeStr.split(':');
+          startDate.setHours(Number(tParts[0] || 16), Number(tParts[1] || 0), 0, 0);
+          rruleLine = 'RRULE:FREQ=DAILY\r\n';
+        } else {
+          startDate.setMinutes(startDate.getMinutes() + (intervalMin || 30), 0, 0);
+          rruleLine = 'RRULE:FREQ=DAILY\r\n';
+        }
+
+        const endDate = new Date(startDate.getTime() + 10 * 60 * 1000);
+        const dtStart = formatICSDate(startDate);
+        const dtEnd = formatICSDate(endDate);
+        const dtStamp = formatICSDate(now);
+        const uid = 'hub-' + Date.now() + '@dailyhub.local';
+
+        const icsContent = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//Daily Hub iOS//RU',
+          'CALSCALE:GREGORIAN',
+          'BEGIN:VEVENT',
+          'UID:' + uid,
+          'DTSTAMP:' + dtStamp,
+          'DTSTART:' + dtStart,
+          'DTEND:' + dtEnd,
+          rruleLine.trim(),
+          'SUMMARY:' + title,
+          'DESCRIPTION:Напоминание из Личного хаба',
+          'BEGIN:VALARM',
+          'TRIGGER:PT0M',
+          'ACTION:DISPLAY',
+          'DESCRIPTION:' + title,
+          'END:VALARM',
+          'END:VEVENT',
+          'END:VCALENDAR'
+        ].filter(Boolean).join('\r\n');
+
+        const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'reminder.ics';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        showToast('Календарь iOS', 'Нажмите «Добавить» в открывшемся окне календаря', 'bg-ios-green/20 text-ios-green');
+      }
+
+      // =========================================================================
+      // 4. ВКЛАДКА 1: РУТИНЫ («ЛИЦО И ОТЁКИ» + «ОСАНКА»)
       // =========================================================================
       function buildSvgAnimation(label, accentColor, animType) {
         let motionSvg = '';
@@ -1278,7 +1558,6 @@
         document.getElementById('routineTotalTime').textContent = formatMMSS(totalSec);
         document.getElementById('routineMediaCount').textContent = cat.exercises.length + ' / ' + cat.exercises.length + ' медиа готово';
 
-        // Обновляем кнопки переключателя
         const faceBtn = document.getElementById('subRoutineBtn-face');
         const postBtn = document.getElementById('subRoutineBtn-posture');
         if (routineState.category === 'face') {
@@ -1368,7 +1647,6 @@
           }
         }
 
-        // Пытаемся загрузить GIF с мгновенным SVG-фолбэком при ошибке сети/песочницы
         const img = document.createElement('img');
         img.src = ex.gifUrl;
         img.alt = ex.title;
@@ -1391,7 +1669,6 @@
         const nextEx = cat.exercises[routineState.activeIndex + 1];
         document.getElementById('workoutNextPreview').textContent = nextEx ? nextEx.title : 'Финиш тренировки';
 
-        // 8-сегментный прогресс-бар
         const segContainer = document.getElementById('workoutSegments');
         segContainer.innerHTML = '';
         for (let i = 0; i < totalSteps; i++) {
@@ -1429,8 +1706,14 @@
         routineState.timerId = setInterval(function () {
           if (!routineState.isRunning) return;
           routineState.remainingSeconds -= 1;
+
+          // Обратный тик на последние 3 секунды упражнения
+          if (routineState.remainingSeconds > 0 && routineState.remainingSeconds <= 3 && routineState.soundEnabled) {
+            playChimeSound(660, 660);
+          }
+
           if (routineState.remainingSeconds <= 0) {
-            if (routineState.soundEnabled) playChimeSound(528, 792);
+            if (routineState.soundEnabled) playRoutineStepBell();
             const cat = ROUTINE_DATA[routineState.category];
             if (routineState.activeIndex + 1 < cat.exercises.length) {
               routineState.activeIndex += 1;
@@ -1448,8 +1731,9 @@
       function completeRoutineWorkout() {
         if (routineState.timerId) clearInterval(routineState.timerId);
         routineState.isRunning = false;
-        if (routineState.soundEnabled) playChimeSound(440, 880);
+        if (routineState.soundEnabled) playLoudReminderChime();
         const cat = ROUTINE_DATA[routineState.category];
+        sendSystemPushNotification('Рутина завершена!', 'Комплекс «' + cat.title + '» успешно выполнен.');
         document.getElementById('routineCompleteSummary').textContent = 'Комплекс «' + cat.title + '» (8 упражнений) успешно выполнен!';
         document.getElementById('routineHomeView').classList.add('hidden');
         document.getElementById('routineWorkoutView').classList.add('hidden');
@@ -1457,14 +1741,14 @@
       }
 
       // =========================================================================
-      // 4. ДАННЫЕ И ЛОГИКА ВКЛАДКИ 2: МЕТОД ВИМА ХОФА
+      // 5. ВКЛАДКА 2: МЕТОД ВИМА ХОФА
       // =========================================================================
       const WIMHOF_ROUNDS = [30, 35, 40];
       const wimHofState = {
         roundIdx: 0,
-        phase: 'idle', // idle | breathing | retention | recovery
+        phase: 'idle',
         breathCount: 0,
-        breathDirection: 'inhale', // inhale | exhale
+        breathDirection: 'inhale',
         retentionSec: 0,
         recoverySec: 15,
         voiceEnabled: true,
@@ -1498,7 +1782,6 @@
           ? 'px-3 py-1 rounded-full bg-ios-blue/20 text-ios-blue text-xs font-bold'
           : 'px-3 py-1 rounded-full bg-ios-elevated text-ios-subtext text-xs font-bold';
 
-        // Панели кнопок по фазам
         document.getElementById('whControlsIdle').classList.toggle('hidden', wimHofState.phase !== 'idle');
         document.getElementById('whControlsBreathing').classList.toggle('hidden', wimHofState.phase !== 'breathing');
         document.getElementById('whControlsRetention').classList.toggle('hidden', wimHofState.phase !== 'retention');
@@ -1515,7 +1798,6 @@
           orb.style.transform = 'scale(1)';
         }
 
-        // Рендер лога раундов
         const logEl = document.getElementById('whRoundsLog');
         if (!wimHofState.log || wimHofState.log.length === 0) {
           logEl.innerHTML = '<p>Пока нет завершённых раундов.</p>';
@@ -1623,7 +1905,6 @@
         clearWimHofTimer();
         const heldSeconds = wimHofState.retentionSec;
 
-        // Сохраняем рекорд и лог
         if (heldSeconds > wimHofState.bestSec) {
           wimHofState.bestSec = heldSeconds;
           saveJSON(STORAGE_KEYS.WIMHOF_BEST, heldSeconds);
@@ -1663,7 +1944,7 @@
 
       function finishWimHofRoundCleanup() {
         clearWimHofTimer();
-        playWimHofBreathSound('exhale');
+        playRoutineStepBell();
         if (wimHofState.voiceEnabled) {
           speakText('Выдох. Раунд завершён', 'ru-RU', 1.0);
         }
@@ -1676,7 +1957,7 @@
       }
 
       // =========================================================================
-      // 5. ДАННЫЕ И ЛОГИКА ВКЛАДКИ 3: АНГЛ B2–C1
+      // 6. ВКЛАДКА 3: АНГЛ B2–C1
       // =========================================================================
       const DEFAULT_ENGLISH_WORDS = [
         {
@@ -1841,7 +2122,6 @@
         document.getElementById('engCardProgress').textContent = 'Слово ' + (englishState.currentIdx + 1) + ' из ' + Math.min(10, words.length);
         document.getElementById('engCardLevel').textContent = item.level || 'B2–C1';
 
-        // Подсвечиваем целевое слово в предложении цветом #0A84FF
         const escapedWord = item.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const regex = new RegExp('(' + escapedWord + ')', 'gi');
         const highlightedSentence = item.sentence.replace(regex, '<span class="text-[#0A84FF] font-bold underline decoration-[#0A84FF]/50">$1</span>');
@@ -2027,7 +2307,7 @@
       }
 
       // =========================================================================
-      // 6. ДАННЫЕ И ЛОГИКА ВКЛАДКИ 4: АНТИ-РУТИНА (32 УНИКАЛЬНЫХ ЗАДАНИЯ ХАОСА)
+      // 7. ВКЛАДКА 4: АНТИ-РУТИНА (32 ЗАДАНИЯ ХАОСА)
       // =========================================================================
       const CHAOS_TASKS = [
         { title: 'Гимн левого кроссовка', desc: 'Придумай национальный гимн из трёх слов для своего левого кроссовка и с максимально серьёзным лицом пропой его вслух, приложив руку к сердцу.' },
@@ -2078,7 +2358,7 @@
       }
 
       // =========================================================================
-      // 7. ДАННЫЕ И ЛОГИКА ВКЛАДКИ 5: ПЛАН ДНЯ (УТРО / ДЕНЬ / ВЕЧЕР)
+      // 8. ВКЛАДКА 5: ПЛАН ДНЯ (УТРО / ДЕНЬ / ВЕЧЕР)
       // =========================================================================
       const DEFAULT_PLAN_TASKS = [
         { id: 'p1', title: 'Рутина: Лицо и отёки', period: 'morning', timed: true, time: '08:00', done: false },
@@ -2089,7 +2369,7 @@
 
       const planState = {
         selectedPeriod: 'morning',
-        timeMode: 'timed', // timed | free
+        timeMode: 'timed',
         tasks: loadJSON(STORAGE_KEYS.PLAN_TASKS, DEFAULT_PLAN_TASKS)
       };
 
@@ -2182,7 +2462,7 @@
       }
 
       // =========================================================================
-      // 8. ДАННЫЕ И ЛОГИКА ВКЛАДКИ 6: НАПОМИНАЛКИ (ЕЖЕДНЕВНЫЕ + ДОЛГИЕ)
+      // 9. ВКЛАДКА 6: НАПОМИНАЛКИ (ЗВУК + PUSH НА IPHONE + КАЛЕНДАРЬ iOS)
       // =========================================================================
       const DEFAULT_DAILY_REMINDERS = [
         { id: 'dr1', text: 'Ты творец', type: 'interval', intervalMin: 30, time: '', active: true, lastTriggeredMs: Date.now() },
@@ -2195,12 +2475,42 @@
 
       const reminderState = {
         subTab: 'daily',
-        dailyType: 'time', // time | interval
+        dailyType: 'time',
+        voiceEnabled: loadJSON(STORAGE_KEYS.REM_VOICE, true),
         dailyList: loadJSON(STORAGE_KEYS.REM_DAILY, DEFAULT_DAILY_REMINDERS),
-        situationalList: loadJSON(STORAGE_KEYS.REM_SITUATIONAL, DEFAULT_SITUATIONAL_REMINDERS)
+        situationalList: loadJSON(STORAGE_KEYS.REM_SITUATIONAL, DEFAULT_SITUATIONAL_REMINDERS),
+        activeAlarmText: ''
       };
 
+      function triggerReminderAlarm(subLabel, text) {
+        reminderState.activeAlarmText = text;
+        playLoudReminderChime();
+        sendSystemPushNotification(subLabel || 'Напоминание', text);
+
+        if (reminderState.voiceEnabled) {
+          setTimeout(function () {
+            speakText('Напоминание: ' + text, 'ru-RU', 1.0);
+          }, 950);
+        }
+
+        const modal = document.getElementById('reminderAlarmModal');
+        document.getElementById('alarmModalSub').textContent = subLabel || 'Напоминание';
+        document.getElementById('alarmModalTitle').textContent = text;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
       function renderRemindersUI() {
+        updateNotificationPermissionUI();
+
+        const remVoiceBtn = document.getElementById('remVoiceToggleBtn');
+        if (remVoiceBtn) {
+          remVoiceBtn.textContent = reminderState.voiceEnabled ? 'Вкл' : 'Выкл';
+          remVoiceBtn.className = reminderState.voiceEnabled
+            ? 'px-3 py-1 rounded-full bg-ios-green/20 text-ios-green text-xs font-bold'
+            : 'px-3 py-1 rounded-full bg-ios-elevated text-ios-subtext text-xs font-bold';
+        }
+
         document.getElementById('remSubBtn-daily').className = reminderState.subTab === 'daily'
           ? 'py-2 px-3 rounded-xl text-xs font-semibold bg-ios-elevated text-white'
           : 'py-2 px-3 rounded-xl text-xs font-semibold text-ios-subtext';
@@ -2211,7 +2521,6 @@
         document.getElementById('remView-daily').classList.toggle('hidden', reminderState.subTab !== 'daily');
         document.getElementById('remView-situational').classList.toggle('hidden', reminderState.subTab !== 'situational');
 
-        // Переключатель типа ежедневного напоминания
         document.getElementById('dailyTypeBtn-time').className = reminderState.dailyType === 'time'
           ? 'py-1.5 rounded-lg bg-[#38383A] text-white text-[11px] font-semibold'
           : 'py-1.5 rounded-lg text-ios-subtext text-[11px] font-semibold';
@@ -2222,7 +2531,6 @@
         document.getElementById('dailyRemTimeInput').classList.toggle('hidden', reminderState.dailyType !== 'time');
         document.getElementById('dailyRemIntervalSelect').classList.toggle('hidden', reminderState.dailyType !== 'interval');
 
-        // Список ежедневных напоминаний
         const dailyContainer = document.getElementById('dailyRemindersList');
         dailyContainer.innerHTML = '';
         if (reminderState.dailyList.length === 0) {
@@ -2230,7 +2538,10 @@
         } else {
           reminderState.dailyList.forEach(function (item) {
             const card = document.createElement('div');
-            card.className = 'bg-ios-card border border-ios-border rounded-2xl p-3.5 flex items-center justify-between gap-3';
+            card.className = 'bg-ios-card border border-ios-border rounded-2xl p-3.5 space-y-2.5';
+
+            const topRow = document.createElement('div');
+            topRow.className = 'flex items-center justify-between gap-3';
 
             const left = document.createElement('div');
             left.className = 'min-w-0 flex-1';
@@ -2265,13 +2576,24 @@
 
             right.appendChild(toggleBtn);
             right.appendChild(delBtn);
-            card.appendChild(left);
-            card.appendChild(right);
+            topRow.appendChild(left);
+            topRow.appendChild(right);
+
+            // Кнопка добавления в системный Календарь iOS (.ics) для фонового звонка даже при закрытом приложении
+            const calBtn = document.createElement('button');
+            calBtn.type = 'button';
+            calBtn.className = 'w-full py-2 px-3 rounded-xl bg-ios-elevated/90 hover:bg-[#38383A] text-[11px] font-semibold text-ios-blue flex items-center justify-center gap-1.5';
+            calBtn.innerHTML = '<span>📅</span><span>Добавить в Календарь iOS (звонок даже при закрытом экране)</span>';
+            calBtn.onclick = function () {
+              downloadCalendarICS(item.text, item.type, item.time, item.intervalMin, '');
+            };
+
+            card.appendChild(topRow);
+            card.appendChild(calBtn);
             dailyContainer.appendChild(card);
           });
         }
 
-        // Список ситуативных и долгих напоминаний
         const sitContainer = document.getElementById('situationalRemindersList');
         sitContainer.innerHTML = '';
         if (reminderState.situationalList.length === 0) {
@@ -2279,7 +2601,10 @@
         } else {
           reminderState.situationalList.forEach(function (item) {
             const card = document.createElement('div');
-            card.className = 'bg-ios-card border border-ios-border rounded-2xl p-3.5 flex items-center justify-between gap-3';
+            card.className = 'bg-ios-card border border-ios-border rounded-2xl p-3.5 space-y-2.5';
+
+            const topRow = document.createElement('div');
+            topRow.className = 'flex items-center justify-between gap-3';
 
             const left = document.createElement('div');
             left.className = 'flex items-center gap-3 min-w-0 flex-1 cursor-pointer';
@@ -2318,14 +2643,25 @@
               renderRemindersUI();
             };
 
-            card.appendChild(left);
-            card.appendChild(delBtn);
+            topRow.appendChild(left);
+            topRow.appendChild(delBtn);
+
+            const calBtn = document.createElement('button');
+            calBtn.type = 'button';
+            calBtn.className = 'w-full py-2 px-3 rounded-xl bg-ios-elevated/90 hover:bg-[#38383A] text-[11px] font-semibold text-ios-orange flex items-center justify-center gap-1.5';
+            calBtn.innerHTML = '<span>📅</span><span>Добавить дату в Календарь iOS</span>';
+            calBtn.onclick = function () {
+              downloadCalendarICS(item.text, 'date', '', 0, item.targetDate);
+            };
+
+            card.appendChild(topRow);
+            card.appendChild(calBtn);
             sitContainer.appendChild(card);
           });
         }
       }
 
-      // Фоновая проверка ежедневных напоминаний каждые 15 секунд
+      // Проверка напоминалок каждые 5 секунд для точного срабатывания
       function startReminderCheckerLoop() {
         setInterval(function () {
           const now = new Date();
@@ -2341,15 +2677,13 @@
               if (elapsedMs >= rem.intervalMin * 60 * 1000) {
                 rem.lastTriggeredMs = nowMs;
                 changed = true;
-                playChimeSound(587.33, 880);
-                showToast('Напоминание', rem.text, 'bg-ios-blue/20 text-ios-blue');
+                triggerReminderAlarm('Каждые ' + rem.intervalMin + ' мин', rem.text);
               }
             } else if (rem.type === 'time' && rem.time === hhmm) {
               if (rem.lastTriggeredDate !== todayStr) {
                 rem.lastTriggeredDate = todayStr;
                 changed = true;
-                playChimeSound(587.33, 880);
-                showToast('Пора · ' + rem.time, rem.text, 'bg-ios-orange/20 text-ios-orange');
+                triggerReminderAlarm('Пора · ' + rem.time, rem.text);
               }
             }
           });
@@ -2357,11 +2691,11 @@
           if (changed) {
             saveJSON(STORAGE_KEYS.REM_DAILY, reminderState.dailyList);
           }
-        }, 15000);
+        }, 5000);
       }
 
       // =========================================================================
-      // 9. ГЛОБАЛЬНЫЙ КОНТРОЛЛЕР ДЕЙСТВИЙ (window.appActions)
+      // 10. ГЛОБАЛЬНЫЙ КОНТРОЛЛЕР ДЕЙСТВИЙ (window.appActions)
       // =========================================================================
       const ALL_TABS = ['routines', 'wimhof', 'english', 'antiroutine', 'plan', 'reminders'];
 
@@ -2451,7 +2785,7 @@
           if (routineState.activeIndex + 1 < cat.exercises.length) {
             routineState.activeIndex += 1;
             routineState.remainingSeconds = cat.exercises[routineState.activeIndex].duration;
-            if (routineState.soundEnabled) playChimeSound(528, 792);
+            if (routineState.soundEnabled) playRoutineStepBell();
             renderWorkoutStep();
           } else {
             completeRoutineWorkout();
@@ -2483,7 +2817,7 @@
           if (wimHofState.voiceEnabled) {
             speakText('Тест звука. Глубокий вдох... и спокойный выдох', 'ru-RU', 1.0);
           }
-          showToast('Тест звука Вима Хофа', 'Воспроизведён цикл вдоха и выдоха', 'bg-ios-blue/20 text-ios-blue');
+          showToast('Тест звука Вима Хофа', 'Воспроизведён усиленный цикл вдоха и выдоха', 'bg-ios-blue/20 text-ios-blue');
         },
 
         toggleWimHofOption: function (opt) {
@@ -2566,7 +2900,8 @@
                 englishState.timerRunning = false;
                 clearInterval(englishState.timerId);
                 btn.textContent = 'Старт';
-                playChimeSound(528, 880);
+                playLoudReminderChime();
+                sendSystemPushNotification('Английский B2–C1', '10-минутная сессия успешно завершена!');
                 showToast('10 минут прошло!', 'Ежедневная сессия английского выполнена', 'bg-ios-green/20 text-ios-green');
               }
               document.getElementById('engSessionTimerText').textContent = formatMMSS(englishState.timerSeconds);
@@ -2687,7 +3022,7 @@
         completeChaosTask: function () {
           chaosState.doneCount += 1;
           saveJSON(STORAGE_KEYS.CHAOS_DONE, chaosState.doneCount);
-          playChimeSound(528, 1056);
+          playRoutineStepBell();
           showToast('Шаблон разорван! ✓', 'Выполнено заданий анти-рутины: ' + chaosState.doneCount, 'bg-ios-green/20 text-ios-green');
           window.appActions.rerollChaosTask();
         },
@@ -2725,6 +3060,50 @@
         },
 
         // --- Напоминалки ---
+        requestSystemNotifications: function () {
+          getAudioContext();
+          if (!('Notification' in window)) {
+            showToast('Добавьте на экран «Домой»', 'На iPhone откройте ссылку в Safari → Поделиться → На экран «Домой»', 'bg-ios-blue/20 text-ios-blue');
+            return;
+          }
+          Notification.requestPermission().then(function (permission) {
+            updateNotificationPermissionUI();
+            if (permission === 'granted') {
+              playLoudReminderChime();
+              sendSystemPushNotification('Уведомления включены!', 'Теперь напоминалки будут приходить на экран вашего телефона.');
+              showToast('Уведомления включены ✓', 'Тестовое уведомление отправлено на телефон', 'bg-ios-green/20 text-ios-green');
+            } else {
+              showToast('Нет разрешения', 'Разрешите уведомления в настройках браузера или iPhone', 'bg-ios-orange/20 text-ios-orange');
+            }
+          }).catch(function () {});
+        },
+
+        toggleReminderVoice: function () {
+          reminderState.voiceEnabled = !reminderState.voiceEnabled;
+          saveJSON(STORAGE_KEYS.REM_VOICE, reminderState.voiceEnabled);
+          renderRemindersUI();
+        },
+
+        testReminderSignal: function () {
+          getAudioContext();
+          triggerReminderAlarm('Тест сигнала и пуша', 'Ты творец — пора сделать глубокий вдох!');
+        },
+
+        dismissAlarmModal: function () {
+          const modal = document.getElementById('reminderAlarmModal');
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        },
+
+        snoozeAlarmModal: function () {
+          const text = reminderState.activeAlarmText || 'Напоминание';
+          window.appActions.dismissAlarmModal();
+          showToast('Отложено на 5 минут', 'Повторим сигнал через 5 минут', 'bg-ios-blue/20 text-ios-blue');
+          setTimeout(function () {
+            triggerReminderAlarm('Повтор через 5 мин', text);
+          }, 5 * 60 * 1000);
+        },
+
         selectReminderTab: function (sub) {
           reminderState.subTab = sub;
           renderRemindersUI();
@@ -2798,20 +3177,19 @@
           saveJSON(STORAGE_KEYS.REM_SITUATIONAL, reminderState.situationalList);
           textInput.value = '';
           renderRemindersUI();
-          showToast('Долгое напоминание', 'Запланировано на ' + targetDate);
-        },
-
-        testReminderSignal: function () {
-          playChimeSound(587.33, 880);
-          showToast('Тестовый сигнал', 'Так будут приходить ваши напоминания!', 'bg-ios-blue/20 text-ios-blue');
+          showToast('Сохранено на ' + targetDate, text);
         }
       };
 
       // =========================================================================
-      // 10. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ ДОКУМЕНТА
+      // 11. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
       // =========================================================================
-      function initApp() {
-        document.getElementById('sitRemDateInput').value = addDaysISO(7);
+      document.addEventListener('DOMContentLoaded', function () {
+        const sitDateEl = document.getElementById('sitRemDateInput');
+        if (sitDateEl && !sitDateEl.value) {
+          sitDateEl.value = addDaysISO(7);
+        }
+
         renderRoutineHome();
         renderWimHofUI();
         renderEnglishTodayCard();
@@ -2819,13 +3197,7 @@
         renderPlanTasks();
         renderRemindersUI();
         startReminderCheckerLoop();
-      }
-
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initApp);
-      } else {
-        initApp();
-      }
+      });
     })();
   </script>
 </body>
